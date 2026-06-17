@@ -1,11 +1,21 @@
-// 首屏:ChatShell(真实引导式对话流)
-// 首屏免责提示由 ChatShell 在对话阶段底部渲染,确保开屏即可见。
+// 首屏:介绍首页(Intro)→ 点击开始 → 对话流(ChatShell)。
+// 用 useState 控制 'intro' | 'chat' 两个视图切换。
+import { useState } from 'react'
 import ChatShell from './components/ChatShell'
+import Intro from './components/Intro'
+
+type View = 'intro' | 'chat'
 
 export default function App() {
+  const [view, setView] = useState<View>('intro')
+
   return (
     <div className="min-h-screen bg-bg font-sans text-text">
-      <ChatShell />
+      {view === 'intro' ? (
+        <Intro onStart={() => setView('chat')} />
+      ) : (
+        <ChatShell />
+      )}
     </div>
   )
 }

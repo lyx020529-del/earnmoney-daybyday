@@ -88,11 +88,14 @@ export default function ChatShell() {
     : QUESTIONS[current]
 
   // 由 profile + current 派生消息流(确定性,天然支持断点续答回看)
+  // 关键:机器人提问气泡显示第 0 题..当前题(current 含),用户回答气泡只显示已答的(i < current)。
+  // 这样当前题的 prompt + transition 永远作为最新一条机器人气泡显示在底部,current=0 时也能看到欢迎过渡语 + 第一题。
   const messages: ChatMessage[] = useMemo(() => {
     const msgs: ChatMessage[] = []
     let prevStage: string | null = null
-    const upto = Math.min(current, TOTAL_QUESTIONS) // 已答 + 当前题
-    for (let i = 0; i < upto; i++) {
+    // 当前题索引上界(含)。全部答完时由方案页接管,本列表不渲染,故钳到末题索引即可。
+    const upto = Math.min(current, TOTAL_QUESTIONS - 1)
+    for (let i = 0; i <= upto; i++) {
       const q = QUESTIONS[i]
       const answered = i < current
       // 进入新阶段首题前,插入过渡鼓励语
@@ -109,7 +112,7 @@ export default function ChatShell() {
       }
     }
     return msgs
-  }, [profile, current, isDone])
+  }, [profile, current])
 
   // 消息变化时滚到底部;进入方案页时回到顶部
   useEffect(() => {
