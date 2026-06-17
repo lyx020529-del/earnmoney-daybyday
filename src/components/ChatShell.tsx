@@ -1,39 +1,137 @@
 // 对话式主壳 —— 移动端优先,居中卡片,深色 Obsidian 风
-// 本轮仅做交互骨架(气泡 + 进度条 + 输入区占位),问答逻辑留待后续轮次
+// 接入真实对话流:维护当前问题索引、部分 UserProfile、消息历史;
+// 用户回答 → 转用户气泡 → 推进下一题 → 机器人气泡;阶段切换插入鼓励+微总结;
+// 进度条按 当前题/总题数 更新;每次回答 saveProfile 持久化(断点续答)。
+
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { UserProfile } from '../types'
+import { loadProfile, saveProfile } from '../storage'
+import {
+  QUESTIONS,
+  TOTAL_QUESTIONS,
+  formatAnswer,
+  type Question,
+} from '../questions'
+import QuestionInput from './QuestionInput'
 
 export interface ChatMessage {
   role: 'bot' | 'user'
   content: ReactNode
 }
 
-interface ChatShellProps {
-  /** 对话推进进度 0-100,驱动顶部紫色细进度条 */
-  progress?: number
-  /** 消息流(演示用占位假数据由上层传入) */
-  messages?: ChatMessage[]
+// 未回答字段的哨兵值:NaN。JSON 序列化为 null,加载时再转回 NaN,用于断点续答判断。
+const NA = Number.NaN
+
+/** 把加载到的 profile 中 null/非法值还原为 NaN 哨兵,得到"工作画像"。 */
+function toWorkingProfile(raw: UserProfile | null): UserProfile {
+  const base: UserProfile = {
+    savings: NA,
+    monthlyIncome: NA,
+    monthlyExpense: NA,
+    totalDebt: NA,
+    monthlyDebtPayment: NA,
+    age: NA,
+    riskTolerance: NA,
+    investHorizon: NA,
+    investExperience: NA,
+    interests: [],
+    skills: [],
+    weeklyHours: NA,
+    startupCash: NA,
+  }
+  if (!raw) return base
+  ;(Object.keys(base) as (keyof UserProfile)[]).forEach((k) => {
+    const v = raw[k]
+    if (typeof v === 'number' && !Number.isNaN(v)) {
+      ;(base as unknown as Record<string, unknown>)[k] = v
+    }
+  })
+  return base
 }
 
-export default function ChatShell({
-  progress = 0,
-  messages = [],
-}: ChatShellProps) {
-  const clamped = Math.max(0, Math.min(100, progress))
+/** 找到第一个尚未回答的问题索引(用于断点续答)。全部答完返回 TOTAL_QUESTIONS。 */
+function firstUnanswered(profile: UserProfile): number {
+  for (let i = 0; i < QUESTIONS.length; i++) {
+    const v = profile[QUESTIONS[i].field]
+    if (typeof v !== 'number' || Number.isNaN(v)) return i
+  }
+  return TOTAL_QUESTIONS
+}
+
+export default function ChatShell() {
+  const [profile, setProfile] = useState<UserProfile>(() =>
+    toWorkingProfile(loadProfile()),
+  )
+  const [current, setCurrent] = useState<number>(() =>
+    firstUnanswered(toWorkingProfile(loadProfile())),
+  )
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // 已回答题数 = current(全部答完时等于 TOTAL_QUESTIONS)
+  const answeredCount = Math.min(current, TOTAL_QUESTIONS)
+  const progress = Math.round((answeredCount / TOTAL_QUESTIONS) * 100)
+  const isDone = current >= TOTAL_QUESTIONS
+  const activeQuestion: Question | undefined = isDone
+    ? undefined
+    : QUESTIONS[current]
+
+  // 由 profile + current 派生消息流(确定性,天然支持断点续答回看)
+  const messages: ChatMessage[] = useMemo(() => {
+    const msgs: ChatMessage[] = []
+    let prevStage: string | null = null
+    const upto = Math.min(current, TOTAL_QUESTIONS) // 已答 + 当前题
+    for (let i = 0; i < upto; i++) {
+      const q = QUESTIONS[i]
+      const answered = i < current
+      // 进入新阶段首题前,插入过渡鼓励语
+      if (q.stage !== prevStage && q.transition) {
+        msgs.push({ role: 'bot', content: q.transition })
+      }
+      prevStage = q.stage
+      msgs.push({ role: 'bot', content: q.prompt })
+      if (answered) {
+        msgs.push({
+          role: 'user',
+          content: formatAnswer(q, profile[q.field]),
+        })
+      }
+    }
+    if (isDone) {
+      msgs.push({ role: 'bot', content: '正在为你生成财富方案…' })
+    }
+    return msgs
+  }, [profile, current, isDone])
+
+  // 消息变化时滚到底部,保持"呼吸感"与最新可见
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [messages])
+
+  /** 处理一次回答:写入字段、持久化、推进到下一题 */
+  const handleAnswer = (value: number) => {
+    if (!activeQuestion) return
+    const next: UserProfile = { ...profile, [activeQuestion.field]: value }
+    setProfile(next)
+    saveProfile(next) // 断点续答:每次回答即落盘
+    setCurrent((c) => c + 1)
+  }
 
   return (
     <div className="flex justify-center bg-bg">
-      {/* 居中卡片:移动端铺满,桌面端最大 480px;自然文档流,免责声明在首屏底部可见 */}
-      <div className="relative flex w-full max-w-[480px] flex-col bg-bg">
+      {/* 居中卡片:移动端铺满,桌面端最大 480px */}
+      <div className="relative flex h-screen w-full max-w-[480px] flex-col bg-bg">
         {/* 顶部细进度条(紫色) */}
         <div className="absolute inset-x-0 top-0 z-10 h-[3px] bg-border/40">
           <div
             className="h-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${clamped}%` }}
+            style={{ width: `${progress}%` }}
           />
         </div>
 
-        {/* 消息流区域 */}
-        <main className="px-4 pt-6 pb-4 space-y-3">
+        {/* 消息流区域(可滚动) */}
+        <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 pt-6 pb-4 space-y-3">
           {messages.map((msg, i) => (
             <Bubble key={i} role={msg.role}>
               {msg.content}
@@ -41,19 +139,21 @@ export default function ChatShell({
           ))}
         </main>
 
-        {/* 底部输入区占位 */}
+        {/* 底部输入区:渲染当前问题输入;全部答完显示生成中占位 */}
         <footer className="border-t border-border bg-surface px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex-1 rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-textMuted">
-              在这里输入你的回答…
+          {isDone ? (
+            <div className="rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-textMuted">
+              正在为你生成财富方案…
             </div>
-            <button
-              type="button"
-              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-primaryLight active:scale-[0.98]"
-            >
-              发送
-            </button>
-          </div>
+          ) : (
+            activeQuestion && (
+              <QuestionInput
+                key={activeQuestion.id}
+                question={activeQuestion}
+                onSubmit={handleAnswer}
+              />
+            )
+          )}
         </footer>
       </div>
     </div>
