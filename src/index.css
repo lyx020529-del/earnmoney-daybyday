@@ -1,3 +1,28 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ───────── 对话气泡入场动效(纯 CSS,克制) ─────────
+   fade-in + 轻微上移;尊重 prefers-reduced-motion。
+   由于消息列表按 index 作 key,已有气泡复用 DOM 不会重复播放,
+   仅新气泡挂载时入场一次,符合"克制不浮夸"。 */
+@keyframes bubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bubble-enter {
+  animation: bubbleIn 0.32s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-enter {
+    animation: none;
+  }
+}

@@ -53,7 +53,7 @@ export default function PlanResult({ profile, onRestart }: PlanResultProps) {
     <div className="flex flex-col gap-5 px-4 pb-6 pt-5">
       {/* ───── 顶部:鼓励总结 + 健康档徽章 ───── */}
       <header className="rounded-2xl border border-border bg-surface px-5 py-5">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-primary/20 px-3 py-1 text-xs font-medium text-primaryLight">
             财务健康档位
           </span>
@@ -74,7 +74,7 @@ export default function PlanResult({ profile, onRestart }: PlanResultProps) {
         <div className="flex items-end justify-between px-1">
           <h2 className="text-base font-semibold text-text">财务健康快照</h2>
           <div className="flex items-baseline gap-1">
-            <span className="text-3xl font-bold text-primaryLight">
+            <span className="text-4xl font-bold leading-none text-primaryLight">
               {metrics.healthScore}
             </span>
             <span className="text-sm text-textMuted">/ 100 健康分</span>
@@ -116,8 +116,10 @@ export default function PlanResult({ profile, onRestart }: PlanResultProps) {
               key={item.品类}
               className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-4 py-3.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-text">{item.品类}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-sm font-semibold text-text">
+                  {item.品类}
+                </span>
                 <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-medium text-primaryLight">
                   {item.比例区间}
                 </span>

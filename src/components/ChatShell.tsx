@@ -15,6 +15,7 @@ import {
 } from '../questions'
 import QuestionInput from './QuestionInput'
 import PlanResult from './PlanResult'
+import Disclaimer from './Disclaimer'
 
 export interface ChatMessage {
   role: 'bot' | 'user'
@@ -158,11 +159,15 @@ export default function ChatShell() {
           {isDone ? (
             <PlanResult profile={profile} onRestart={handleRestart} />
           ) : (
-            messages.map((msg, i) => (
-              <Bubble key={i} role={msg.role}>
-                {msg.content}
-              </Bubble>
-            ))
+            <>
+              {messages.map((msg, i) => (
+                <Bubble key={i} role={msg.role}>
+                  {msg.content}
+                </Bubble>
+              ))}
+              {/* 首屏免责提示:对话阶段常驻消息流末尾,开屏即可见 */}
+              <Disclaimer />
+            </>
           )}
         </main>
 
@@ -193,7 +198,7 @@ function Bubble({
   return (
     <div className={`flex ${isBot ? 'justify-start' : 'justify-end'}`}>
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed transition-colors duration-200 ${
+        className={`bubble-enter max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed transition-colors duration-200 ${
           isBot
             ? 'bg-surface text-text rounded-tl-sm'
             : 'bg-primary text-white rounded-tr-sm'
