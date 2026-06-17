@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { UserProfile } from '../types'
-import { loadProfile, saveProfile } from '../storage'
+import { loadProfile, saveProfile, clearProfile } from '../storage'
 import {
   QUESTIONS,
   TOTAL_QUESTIONS,
@@ -14,6 +14,7 @@ import {
   type Question,
 } from '../questions'
 import QuestionInput from './QuestionInput'
+import PlanResult from './PlanResult'
 
 export interface ChatMessage {
   role: 'bot' | 'user'
@@ -23,7 +24,7 @@ export interface ChatMessage {
 // 未回答字段的哨兵值:NaN。JSON 序列化为 null,加载时再转回 NaN,用于断点续答判断。
 const NA = Number.NaN
 
-/** 把加载到的 profile 中 null/非法值还原为 NaN 哨兵,得到"工作画像"。 */
+/** 把加载到的 profile 中 null/非法值还原为哨兵,得到"工作画像"。 */
 function toWorkingProfile(raw: UserProfile | null): UserProfile {
   const base: UserProfile = {
     savings: NA,
@@ -45,16 +46,25 @@ function toWorkingProfile(raw: UserProfile | null): UserProfile {
     const v = raw[k]
     if (typeof v === 'number' && !Number.isNaN(v)) {
       ;(base as unknown as Record<string, unknown>)[k] = v
+    } else if (Array.isArray(v)) {
+      // 阶段C 多选标签字段(interests/skills):还原已选标签数组
+      ;(base as unknown as Record<string, unknown>)[k] = v
     }
   })
   return base
 }
 
+/** 某题是否已回答:数值字段非 NaN;多选字段非空数组。 */
+function isAnswered(profile: UserProfile, q: Question): boolean {
+  const v = profile[q.field]
+  if (q.type === 'multi') return Array.isArray(v) && v.length > 0
+  return typeof v === 'number' && !Number.isNaN(v)
+}
+
 /** 找到第一个尚未回答的问题索引(用于断点续答)。全部答完返回 TOTAL_QUESTIONS。 */
 function firstUnanswered(profile: UserProfile): number {
   for (let i = 0; i < QUESTIONS.length; i++) {
-    const v = profile[QUESTIONS[i].field]
-    if (typeof v !== 'number' || Number.isNaN(v)) return i
+    if (!isAnswered(profile, QUESTIONS[i])) return i
   }
   return TOTAL_QUESTIONS
 }
@@ -97,25 +107,38 @@ export default function ChatShell() {
         })
       }
     }
-    if (isDone) {
-      msgs.push({ role: 'bot', content: '正在为你生成财富方案…' })
-    }
     return msgs
   }, [profile, current, isDone])
 
-  // 消息变化时滚到底部,保持"呼吸感"与最新可见
+  // 消息变化时滚到底部;进入方案页时回到顶部
   useEffect(() => {
     const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages])
+    if (!el) return
+    if (isDone) {
+      el.scrollTop = 0
+    } else {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [messages, isDone])
 
   /** 处理一次回答:写入字段、持久化、推进到下一题 */
-  const handleAnswer = (value: number) => {
+  const handleAnswer = (value: number | string[]) => {
     if (!activeQuestion) return
-    const next: UserProfile = { ...profile, [activeQuestion.field]: value }
+    const next: UserProfile = {
+      ...profile,
+      [activeQuestion.field]: value,
+    }
     setProfile(next)
     saveProfile(next) // 断点续答:每次回答即落盘
     setCurrent((c) => c + 1)
+  }
+
+  /** 重新开始:清空本地画像并回到首题 */
+  const handleRestart = () => {
+    clearProfile()
+    const fresh = toWorkingProfile(null)
+    setProfile(fresh)
+    setCurrent(0)
   }
 
   return (
@@ -130,31 +153,29 @@ export default function ChatShell() {
           />
         </div>
 
-        {/* 消息流区域(可滚动) */}
-        <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 pt-6 pb-4 space-y-3">
-          {messages.map((msg, i) => (
-            <Bubble key={i} role={msg.role}>
-              {msg.content}
-            </Bubble>
-          ))}
+        {/* 消息流 / 最终方案页(可滚动) */}
+        <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4 pt-6 space-y-3">
+          {isDone ? (
+            <PlanResult profile={profile} onRestart={handleRestart} />
+          ) : (
+            messages.map((msg, i) => (
+              <Bubble key={i} role={msg.role}>
+                {msg.content}
+              </Bubble>
+            ))
+          )}
         </main>
 
-        {/* 底部输入区:渲染当前问题输入;全部答完显示生成中占位 */}
-        <footer className="border-t border-border bg-surface px-4 py-3">
-          {isDone ? (
-            <div className="rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-textMuted">
-              正在为你生成财富方案…
-            </div>
-          ) : (
-            activeQuestion && (
-              <QuestionInput
-                key={activeQuestion.id}
-                question={activeQuestion}
-                onSubmit={handleAnswer}
-              />
-            )
-          )}
-        </footer>
+        {/* 底部输入区:仅对话阶段渲染;方案页自带"重新开始"按钮,故隐藏 */}
+        {!isDone && activeQuestion && (
+          <footer className="border-t border-border bg-surface px-4 py-3">
+            <QuestionInput
+              key={activeQuestion.id}
+              question={activeQuestion}
+              onSubmit={handleAnswer}
+            />
+          </footer>
+        )}
       </div>
     </div>
   )

@@ -1,11 +1,11 @@
 // 引导式对话问题序列 —— 依据 ENGINE_SPEC 第1节(数据模型)与第6节(对话体验)
-// 一个有序数组,逐题推进;阶段A摸钱(金额输入),阶段B摸风险(情景选择题)。
+// 一个有序数组,逐题推进;阶段A摸钱(金额输入),阶段B摸风险(情景选择题),阶段C摸能力资源(多选+金额)。
 // 铁律:温暖引导、无章节感、全程鼓励;金额带友好占位示例,风险用情景题而非术语。
 
-/** 对话阶段:A=摸钱,B=摸风险 */
-export type Stage = 'A' | 'B'
+/** 对话阶段:A=摸钱,B=摸风险,C=摸能力资源 */
+export type Stage = 'A' | 'B' | 'C'
 
-/** 问题写入的 UserProfile 数值字段(阶段A/B 涉及的全部为数值型) */
+/** 问题写入的 UserProfile 数值字段(阶段A/B/C 中的数值型字段) */
 export type NumberField =
   | 'savings'
   | 'monthlyIncome'
@@ -16,6 +16,11 @@ export type NumberField =
   | 'riskTolerance'
   | 'investHorizon'
   | 'investExperience'
+  | 'weeklyHours'
+  | 'startupCash'
+
+/** 问题写入的 UserProfile 多选标签字段(阶段C 的兴趣/特长) */
+export type MultiField = 'interests' | 'skills'
 
 /** 选择题选项:label 为展示文案,value 为映射分数(写入 profile) */
 export interface ChoiceOption {
@@ -23,20 +28,28 @@ export interface ChoiceOption {
   value: number
 }
 
+/** 多选题选项:label 为展示文案,tag 为存入 profile 的稳定标签 */
+export interface MultiOption {
+  label: string
+  tag: string
+}
+
 /** 单个对话问题 */
 export interface Question {
   id: string
   stage: Stage
   /** 对应 UserProfile 字段 */
-  field: NumberField
-  /** 输入类型:number=金额输入,single=单选情景题 */
-  type: 'number' | 'single'
+  field: NumberField | MultiField
+  /** 输入类型:number=金额输入,single=单选情景题,multi=多选标签 */
+  type: 'number' | 'single' | 'multi'
   /** 机器人提问文案(引导式、温暖) */
   prompt: string
   /** 金额输入的友好占位示例 */
   placeholder?: string
   /** 选择题选项(单选) */
   options?: ChoiceOption[]
+  /** 多选题选项(多选) */
+  multiOptions?: MultiOption[]
   /** 进入该题前插入的过渡鼓励语(每阶段首题携带) */
   transition?: string
 }
@@ -45,6 +58,7 @@ export interface Question {
  * 对话问题序列(有序)。
  * 阶段A:积蓄→月收入→月支出→负债总额→每月还债额(金额输入)。
  * 阶段B:年龄段→风险承受(浮亏情景)→投资期限→投资经验(情景单选)。
+ * 阶段C:兴趣(多选)→特长(多选)→每周可投入副业时间(单选映射小时)→启动闲钱(金额输入)。
  */
 export const QUESTIONS: Question[] = [
   // ───────── 阶段A 摸钱 ─────────
@@ -151,6 +165,68 @@ export const QUESTIONS: Question[] = [
       { label: '有基金/股票等较长期经验', value: 3 },
     ],
   },
+
+  // ───────── 阶段C 摸能力资源(产品灵魂:你的能力就是你最大的财富) ─────────
+  {
+    id: 'c-interests',
+    stage: 'C',
+    field: 'interests',
+    type: 'multi',
+    prompt: '平时有什么让你愿意花时间投入的兴趣?可以多选,选几个都行。',
+    transition:
+      '太好了,风险画像也清晰了!最后聊聊你自己,这部分最重要——你的能力就是你最大的财富。先从兴趣说起。',
+    multiOptions: [
+      { label: '写作', tag: '写作' },
+      { label: '拍摄剪辑', tag: '拍摄剪辑' },
+      { label: '设计', tag: '设计' },
+      { label: '编程', tag: '编程' },
+      { label: '手工', tag: '手工' },
+      { label: '烹饪', tag: '烹饪' },
+      { label: '教学', tag: '教学' },
+      { label: '运动健身', tag: '运动健身' },
+      { label: '音乐', tag: '音乐' },
+      { label: '摄影', tag: '摄影' },
+    ],
+  },
+  {
+    id: 'c-skills',
+    stage: 'C',
+    field: 'skills',
+    type: 'multi',
+    prompt: '那特长呢?别人常夸你或你自己比较拿手的方面,多选。',
+    multiOptions: [
+      { label: '文字表达', tag: '文字表达' },
+      { label: '视觉设计', tag: '视觉设计' },
+      { label: '技术开发', tag: '技术开发' },
+      { label: '沟通销售', tag: '沟通销售' },
+      { label: '外语', tag: '外语' },
+      { label: '数据分析', tag: '数据分析' },
+      { label: '动手能力', tag: '动手能力' },
+      { label: '组织策划', tag: '组织策划' },
+    ],
+  },
+  {
+    id: 'c-weekly-hours',
+    stage: 'C',
+    field: 'weeklyHours',
+    type: 'single',
+    prompt: '每周大概能抽出多少时间做副业或小尝试?选最接近的就好。',
+    // 选项映射为代表小时数写入 weeklyHours,供挑钱匹配使用
+    options: [
+      { label: '不到 5 小时,见缝插针', value: 3 },
+      { label: '5-10 小时', value: 7 },
+      { label: '10-20 小时', value: 15 },
+      { label: '20 小时以上,时间充裕', value: 25 },
+    ],
+  },
+  {
+    id: 'c-startup-cash',
+    stage: 'C',
+    field: 'startupCash',
+    type: 'number',
+    prompt: '最后,大概有多少"闲钱"可以用来启动副业或小尝试?没有就填 0。',
+    placeholder: '比如 2000',
+  },
 ]
 
 /** 总题数(驱动进度条) */
@@ -159,13 +235,26 @@ export const TOTAL_QUESTIONS = QUESTIONS.length
 /**
  * 将某题的回答值格式化为用户气泡展示文案。
  * - 金额题:千分位 + "元"
- * - 选择题:匹配选项 label;年龄段额外补"岁"
+ * - 单选题:匹配选项 label
+ * - 多选题:选中标签用"、"连接
  */
-export function formatAnswer(question: Question, value: number): string {
-  if (Number.isNaN(value)) return ''
-  if (question.type === 'number') {
-    return `${value.toLocaleString('zh-CN')} 元`
+export function formatAnswer(
+  question: Question,
+  value: number | string[],
+): string {
+  if (question.type === 'multi') {
+    const tags = value as string[]
+    if (!Array.isArray(tags) || tags.length === 0) return ''
+    // tag→label,保持选项展示文案一致;未命中则直接用 tag
+    return tags
+      .map((tag) => question.multiOptions?.find((o) => o.tag === tag)?.label ?? tag)
+      .join('、')
   }
-  const opt = question.options?.find((o) => o.value === value)
-  return opt ? opt.label : String(value)
+  const num = value as number
+  if (Number.isNaN(num)) return ''
+  if (question.type === 'number') {
+    return `${num.toLocaleString('zh-CN')} 元`
+  }
+  const opt = question.options?.find((o) => o.value === num)
+  return opt ? opt.label : String(num)
 }
