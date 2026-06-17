@@ -1,7 +1,7 @@
-// 对话式主壳 —— 移动端优先,居中卡片,深色 Obsidian 风
+// 对话式主壳 —— 移动端优先,居中卡片,黄铜罗盘·深墨底(DESIGN_v2 §4/§5)
 // 接入真实对话流:维护当前问题索引、部分 UserProfile、消息历史;
-// 用户回答 → 转用户气泡 → 推进下一题 → 机器人气泡;阶段切换插入鼓励+微总结;
-// 进度条按 当前题/总题数 更新;每次回答 saveProfile 持久化(断点续答)。
+// 用户回答 → 转用户气泡 → 推进下一题 → 机器人气泡;阶段切换插入方位锚 + 鼓励;
+// 进度条(黄铜渐变)按 当前题/总题数 更新;每次回答 saveProfile 持久化(断点续答)。
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -20,6 +20,15 @@ import Disclaimer from './Disclaimer'
 export interface ChatMessage {
   role: 'bot' | 'user'
   content: ReactNode
+  /** 'anchor'=阶段方位锚(mono 小字,居中结构标记);'bubble'=普通气泡 */
+  kind?: 'anchor' | 'bubble'
+}
+
+// 阶段 → 罗盘方位锚(产品语言,非 01/02/03 编号)
+const STAGE_ANCHOR: Record<string, string> = {
+  A: '摸钱 · 攒钱方位',
+  B: '摸风险 · 风险方位',
+  C: '摸能力 · 赚钱方位',
 }
 
 // 未回答字段的哨兵值:NaN。JSON 序列化为 null,加载时再转回 NaN,用于断点续答判断。
@@ -89,7 +98,7 @@ export default function ChatShell() {
 
   // 由 profile + current 派生消息流(确定性,天然支持断点续答回看)
   // 关键:机器人提问气泡显示第 0 题..当前题(current 含),用户回答气泡只显示已答的(i < current)。
-  // 这样当前题的 prompt + transition 永远作为最新一条机器人气泡显示在底部,current=0 时也能看到欢迎过渡语 + 第一题。
+  // 进入新阶段首题前,先打一个 mono 方位锚(结构即信息),再插过渡鼓励语。
   const messages: ChatMessage[] = useMemo(() => {
     const msgs: ChatMessage[] = []
     let prevStage: string | null = null
@@ -98,15 +107,19 @@ export default function ChatShell() {
     for (let i = 0; i <= upto; i++) {
       const q = QUESTIONS[i]
       const answered = i < current
-      // 进入新阶段首题前,插入过渡鼓励语
-      if (q.stage !== prevStage && q.transition) {
-        msgs.push({ role: 'bot', content: q.transition })
+      // 进入新阶段:先打方位锚,再放过渡鼓励语
+      if (q.stage !== prevStage) {
+        msgs.push({ role: 'bot', kind: 'anchor', content: STAGE_ANCHOR[q.stage] })
+        if (q.transition) {
+          msgs.push({ role: 'bot', kind: 'bubble', content: q.transition })
+        }
       }
       prevStage = q.stage
-      msgs.push({ role: 'bot', content: q.prompt })
+      msgs.push({ role: 'bot', kind: 'bubble', content: q.prompt })
       if (answered) {
         msgs.push({
           role: 'user',
+          kind: 'bubble',
           content: formatAnswer(q, profile[q.field]),
         })
       }
@@ -146,14 +159,27 @@ export default function ChatShell() {
   }
 
   return (
-    <div className="flex justify-center bg-bg">
+    <div className="flex justify-center bg-ink">
       {/* 居中卡片:移动端铺满,桌面端最大 480px */}
-      <div className="relative flex h-screen w-full max-w-[480px] flex-col bg-bg">
-        {/* 顶部细进度条(紫色) */}
-        <div className="absolute inset-x-0 top-0 z-10 h-[3px] bg-border/40">
+      <div className="relative flex h-screen w-full max-w-[480px] flex-col bg-ink">
+        {/* 顶部细进度条:黄铜金属渐变(brassDark→brass→brassLight)+ 高光,呼应罗盘刻度 */}
+        <div
+          className="absolute inset-x-0 top-0 z-10 h-[3px] bg-hairline/40"
+          role="progressbar"
+          aria-label="测评进度"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <div
-            className="h-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }}
+            className="relative h-full transition-all duration-500 ease-out"
+            style={{
+              width: `${progress}%`,
+              backgroundImage:
+                'linear-gradient(90deg, #8A6E2F 0%, #C9A24B 45%, #F0D998 100%)',
+              boxShadow:
+                '0 0 6px rgba(201,162,75,0.55), inset 0 1px 0 rgba(255,250,235,0.5)',
+            }}
           />
         </div>
 
@@ -163,11 +189,15 @@ export default function ChatShell() {
             <PlanResult profile={profile} onRestart={handleRestart} />
           ) : (
             <>
-              {messages.map((msg, i) => (
-                <Bubble key={i} role={msg.role}>
-                  {msg.content}
-                </Bubble>
-              ))}
+              {messages.map((msg, i) =>
+                msg.kind === 'anchor' ? (
+                  <StageAnchor key={`a-${i}`}>{msg.content}</StageAnchor>
+                ) : (
+                  <Bubble key={i} role={msg.role}>
+                    {msg.content}
+                  </Bubble>
+                ),
+              )}
               {/* 首屏免责提示:对话阶段常驻消息流末尾,开屏即可见 */}
               <Disclaimer />
             </>
@@ -176,7 +206,7 @@ export default function ChatShell() {
 
         {/* 底部输入区:仅对话阶段渲染;方案页自带"重新开始"按钮,故隐藏 */}
         {!isDone && activeQuestion && (
-          <footer className="border-t border-border bg-surface px-4 py-3">
+          <footer className="border-t border-hairline bg-inkSurface px-4 py-3">
             <QuestionInput
               key={activeQuestion.id}
               question={activeQuestion}
@@ -189,7 +219,20 @@ export default function ChatShell() {
   )
 }
 
-// 气泡:机器人靠左(surface 背景),用户靠右(primary 背景)
+// 阶段方位锚:居中 mono 小字 + 黄铜发丝分隔,结构即信息(非 01/02/03 编号)
+function StageAnchor({ children }: { children: ReactNode }) {
+  return (
+    <div className="bubble-enter flex items-center gap-3 py-1">
+      <span className="h-px flex-1 bg-hairline" aria-hidden />
+      <span className="font-mono text-[11px] tracking-wide text-brass/80">
+        {children}
+      </span>
+      <span className="h-px flex-1 bg-hairline" aria-hidden />
+    </div>
+  )
+}
+
+// 气泡:机器人靠左(暗玻璃 emeraldDeep→inkSurface + 发丝边),用户靠右(香槟金质感)
 function Bubble({
   role,
   children,
@@ -201,10 +244,8 @@ function Bubble({
   return (
     <div className={`flex ${isBot ? 'justify-start' : 'justify-end'}`}>
       <div
-        className={`bubble-enter max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed transition-colors duration-200 ${
-          isBot
-            ? 'bg-surface text-text rounded-tl-sm'
-            : 'bg-primary text-white rounded-tr-sm'
+        className={`bubble-enter max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+          isBot ? 'bubble-bot rounded-tl-sm' : 'bubble-user rounded-tr-sm'
         }`}
       >
         {children}

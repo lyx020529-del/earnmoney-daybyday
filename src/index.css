@@ -2,6 +2,184 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ───────── 基底配色(DESIGN_v2 §8 写实罗盘·黑曜石祖母绿)─────────
+   body 黑曜石黑底 + 象牙白文字 + 默认无衬线字体。 */
+@layer base {
+  body {
+    background-color: #0b0e0c; /* ink 黑曜石 */
+    color: #efe9da; /* parchment 象牙白 */
+    font-family: 'Noto Sans SC', system-ui, -apple-system, 'PingFang SC',
+      sans-serif;
+  }
+}
+
+/* ───────── 写实材质工具类(DESIGN_v2 §8.2,纯 CSS 模拟,不用位图)───────── */
+@layer components {
+  /* 丝绸祖母绿卡片:多层渐变打底 + 斜向织物波纹暗纹 + 金描边 + 边缘轮廓光,绝不纯平 */
+  .silk-card {
+    position: relative;
+    background-color: #0e1a16;
+    background-image:
+      /* 玻璃/丝绸柔光:左上主光 */
+      radial-gradient(
+        120% 90% at 28% 12%,
+        rgba(240, 217, 152, 0.06) 0%,
+        rgba(240, 217, 152, 0) 42%
+      ),
+      /* 右下深阴影 */
+      radial-gradient(
+        120% 100% at 82% 92%,
+        rgba(0, 0, 0, 0.55) 0%,
+        rgba(0, 0, 0, 0) 55%
+      ),
+      /* 织物斜向暗纹(极低对比,营造丝绸光泽) */
+      repeating-linear-gradient(
+        125deg,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        rgba(0, 0, 0, 0.03) 3px,
+        rgba(0, 0, 0, 0.03) 7px
+      ),
+      /* 主体祖母绿对角渐变 */
+      linear-gradient(155deg, #15261f 0%, #0e1a16 48%, #0a1714 100%);
+    border: 1px solid rgba(201, 162, 75, 0.32);
+    border-radius: 26px;
+    box-shadow:
+      /* 外暗影:右下更深(电影布光) */
+      0 24px 60px -18px rgba(0, 0, 0, 0.8),
+      0 8px 20px -10px rgba(0, 0, 0, 0.6),
+      /* 内缘轮廓光:左上暖金高光 */
+      inset 0 1px 0 0 rgba(240, 217, 152, 0.12),
+      inset 1px 1px 1px 0 rgba(240, 217, 152, 0.05),
+      /* 内缘右下暗 */
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.5);
+  }
+
+  /* 金属香槟金描边胶囊(当前档位):金渐变内发光 + 倒角 */
+  .pill-brass {
+    background-image: linear-gradient(
+      160deg,
+      rgba(240, 217, 152, 0.22) 0%,
+      rgba(201, 162, 75, 0.1) 45%,
+      rgba(138, 110, 47, 0.16) 100%
+    );
+    border: 1px solid rgba(201, 162, 75, 0.7);
+    box-shadow:
+      inset 0 1px 0 0 rgba(240, 217, 152, 0.4),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4),
+      0 2px 8px -2px rgba(201, 162, 75, 0.25);
+    color: #f0d998;
+  }
+
+  /* 暗玻璃胶囊(风险型):祖母绿暗底 + 发丝边 */
+  .pill-glass {
+    background-image: linear-gradient(
+      160deg,
+      rgba(36, 48, 41, 0.9) 0%,
+      rgba(10, 23, 20, 0.95) 100%
+    );
+    border: 1px solid rgba(36, 48, 41, 1);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.5);
+    color: #efe9da;
+  }
+
+  /* 香槟金质感按钮:金渐变(brassLight→brass→brassDark)+ 内高光 + 投影,hover 更亮 */
+  .btn-brass {
+    background-image: linear-gradient(
+      160deg,
+      #f0d998 0%,
+      #c9a24b 52%,
+      #8a6e2f 100%
+    );
+    color: #1a1407;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 250, 235, 0.55),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.38),
+      0 6px 16px -6px rgba(201, 162, 75, 0.5),
+      0 2px 6px -3px rgba(0, 0, 0, 0.55);
+    transition:
+      filter 0.2s ease,
+      transform 0.1s ease;
+  }
+  .btn-brass:hover {
+    filter: brightness(1.09);
+  }
+  .btn-brass:active {
+    transform: scale(0.985);
+  }
+  .btn-brass:disabled {
+    filter: grayscale(0.55) brightness(0.7);
+    cursor: not-allowed;
+  }
+
+  /* 暗玻璃 bot 对话气泡:emeraldDeep→inkSurface 渐变 + 发丝边 + 内高光 */
+  .bubble-bot {
+    background-image: linear-gradient(
+      155deg,
+      #15241e 0%,
+      #0e1a16 60%,
+      #0a1714 100%
+    );
+    border: 1px solid rgba(36, 48, 41, 0.9);
+    color: #efe9da;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.5);
+  }
+
+  /* 香槟金 user 对话气泡:金渐变 + ink 字 + 内高光 + 微投影 */
+  .bubble-user {
+    background-image: linear-gradient(
+      160deg,
+      #f0d998 0%,
+      #c9a24b 55%,
+      #a9853c 100%
+    );
+    border: 1px solid rgba(201, 162, 75, 0.7);
+    color: #1a1407;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 250, 235, 0.5),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.3),
+      0 4px 12px -5px rgba(201, 162, 75, 0.4);
+  }
+
+  /* 深玻璃表面(输入框/选项):emeraldDeep 底 + 发丝边 + 内高光 */
+  .glass-field {
+    background-image: linear-gradient(155deg, #11231d 0%, #0a1714 100%);
+    border: 1px solid rgba(36, 48, 41, 0.95);
+    color: #efe9da;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+      inset 0 -1px 2px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  /* 轻量丝绸卡:版块小卡,金描边 + 内高光 + 右下投影(比 .silk-card 收敛) */
+  .silk-card-soft {
+    position: relative;
+    background-color: #0e1a16;
+    background-image:
+      radial-gradient(
+        120% 90% at 28% 12%,
+        rgba(240, 217, 152, 0.05) 0%,
+        rgba(240, 217, 152, 0) 45%
+      ),
+      radial-gradient(
+        120% 100% at 82% 92%,
+        rgba(0, 0, 0, 0.45) 0%,
+        rgba(0, 0, 0, 0) 55%
+      ),
+      linear-gradient(155deg, #14241e 0%, #0e1a16 55%, #0a1714 100%);
+    border: 1px solid rgba(201, 162, 75, 0.26);
+    border-radius: 18px;
+    box-shadow:
+      0 12px 30px -16px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 0 rgba(240, 217, 152, 0.1),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.45);
+  }
+}
+
 /* ───────── 对话气泡入场动效(纯 CSS,克制) ─────────
    fade-in + 轻微上移;尊重 prefers-reduced-motion。
    由于消息列表按 index 作 key,已有气泡复用 DOM 不会重复播放,
@@ -28,8 +206,7 @@
 }
 
 /* ───────── 介绍首页入场动效(纯 CSS,克制 stagger) ─────────
-   fade-in + 上移,元素依次淡入(animation-delay 递增)。
-   顶部紫色光晕缓慢呼吸。尊重 prefers-reduced-motion。 */
+   fade-in + 上移,元素依次淡入(animation-delay 递增)。尊重 prefers-reduced-motion。 */
 @keyframes introFadeIn {
   from {
     opacity: 0;
@@ -41,26 +218,15 @@
   }
 }
 
-@keyframes introGlowPulse {
-  0%,
-  100% {
-    opacity: 0.18;
-    transform: translate(-50%, 0) scale(1);
-  }
-  50% {
-    opacity: 0.32;
-    transform: translate(-50%, 0) scale(1.08);
-  }
-}
-
 .intro-item {
   opacity: 0;
   animation: introFadeIn 0.5s ease-out both;
 }
 
-/* stagger:按 DOM 顺序依次淡入,克制不浮夸。
-   注:容器首子是装饰光晕(.intro-glow,非 .intro-item),
-   故 .intro-item 实际从 nth-child(2) 起,延迟序列据此排布。 */
+/* stagger:Intro 内 .intro-item 元素按 DOM 顺序依次淡入,克制不浮夸。 */
+.intro-item:nth-child(1) {
+  animation-delay: 0.02s;
+}
 .intro-item:nth-child(2) {
   animation-delay: 0.05s;
 }
@@ -77,23 +243,40 @@
   animation-delay: 0.57s;
 }
 
-.intro-glow {
-  background: radial-gradient(
-    circle,
-    rgba(168, 85, 247, 0.55) 0%,
-    rgba(124, 58, 237, 0.18) 45%,
-    transparent 70%
-  );
-  filter: blur(8px);
-  animation: introGlowPulse 5s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .intro-item {
     opacity: 1;
     animation: none;
   }
-  .intro-glow {
+}
+
+/* ───────── 罗盘定针动效(DESIGN_v2 §3,主角动效)─────────
+   指针从起始角(偏保守侧 -60°)缓缓"定针"到目标角,
+   cubic-bezier ease-out 轻微回弹一次后停定,像真实罗盘。
+   目标角度由内联 --compass-target 变量注入。
+   prefers-reduced-motion 时直接到位不动。 */
+@keyframes compassSettle {
+  0% {
+    transform: rotate(var(--compass-from, 0deg));
+  }
+  58% {
+    transform: rotate(var(--compass-overshoot, 0deg));
+  }
+  100% {
+    transform: rotate(var(--compass-target, 0deg));
+  }
+}
+
+.compass-needle {
+  /* viewBox 固定 0 0 320 320,圆心恒为 (160,160),故原点用 user units */
+  transform-box: view-box;
+  transform-origin: 160px 160px;
+  animation: compassSettle 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compass-needle {
     animation: none;
+    transform: rotate(var(--compass-target, 0deg));
   }
 }

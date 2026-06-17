@@ -10,7 +10,7 @@ export default function App() {
   const [view, setView] = useState<View>('intro')
 
   return (
-    <div className="min-h-screen bg-bg font-sans text-text">
+    <div className="min-h-screen bg-ink font-sans text-parchment">
       {view === 'intro' ? (
         <Intro onStart={() => setView('chat')} />
       ) : (
